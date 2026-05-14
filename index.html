@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Event Clips Viewer</title>
+<style>
+:root {
+  --bg: #0f1419;
+  --panel: #1a2129;
+  --panel-2: #222b35;
+  --border: #2d3640;
+  --text: #e6e9ed;
+  --muted: #8a949e;
+  --accent: #4dabf7;
+  --good: #51cf66;
+  --warn: #ffd43b;
+  --bad: #ff6b6b;
+  --egoschema: #ffd43b;
+  --action100m: #cc5de8;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+header {
+  padding: 10px 18px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  position: sticky; top: 0; z-index: 10;
+}
+header h1 {
+  margin: 0; font-size: 17px; font-weight: 600; color: var(--accent);
+}
+.control { display: flex; align-items: center; gap: 6px; }
+.control label { color: var(--muted); font-size: 12px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 9px; border-radius: 10px;
+  font-size: 11px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  background: var(--panel-2); border: 1px solid var(--border);
+  color: var(--muted); cursor: pointer; user-select: none;
+}
+.chip.active.all        { background: var(--accent);      color: #061722; border-color: var(--accent); }
+.chip.active.egoschema  { background: var(--egoschema);   color: #1a1604; border-color: var(--egoschema); }
+.chip.active.action100m { background: var(--action100m);  color: #1a0822; border-color: var(--action100m); }
+.kb { font-family: monospace; padding: 1px 5px; background: var(--panel-2); border-radius: 3px; color: var(--muted); font-size: 11px; }
+
+main {
+  display: grid;
+  grid-template-columns: minmax(320px, 1fr) minmax(0, 3fr);
+  gap: 14px;
+  padding: 14px;
+  max-width: 1800px;
+  margin: 0 auto;
+}
+.col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 14px;
+  min-width: 0;
+}
+.panel h2 {
+  margin: 0 0 10px;
+  font-size: 12px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.5px;
+  color: var(--muted);
+}
+
+#list { max-height: calc(100vh - 130px); overflow-y: auto; padding: 0; }
+#list h2 { padding: 10px 14px 6px; margin: 0; position: sticky; top: 0; background: var(--panel); }
+.item {
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  display: flex; gap: 8px; align-items: center;
+}
+.item:hover { background: var(--panel-2); }
+.item.selected { background: #2b3d52; }
+.item .quid { font-family: monospace; font-size: 11px; color: var(--muted); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.item .events { color: var(--accent); font-weight: 600; font-size: 13px; min-width: 28px; text-align: right; }
+
+.tag {
+  font-size: 10px; padding: 2px 6px; border-radius: 3px;
+  background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
+  text-transform: uppercase; font-weight: 700; letter-spacing: 0.3px;
+}
+.tag.egoschema  { background: var(--egoschema);  color: #1a1604; border-color: var(--egoschema); }
+.tag.action100m { background: var(--action100m); color: #1a0822; border-color: var(--action100m); }
+
+#source-video { width: 100%; max-height: 55vh; background: #000; border-radius: 4px; display: block; }
+.banner {
+  display: flex; gap: 8px; align-items: center;
+  padding: 8px 12px; border-radius: 4px;
+  background: var(--panel-2);
+  margin: 10px 0;
+  font-size: 13px; flex-wrap: wrap;
+}
+.banner code { font-family: monospace; color: var(--muted); }
+
+.timeline {
+  max-height: 280px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 2px;
+  font-size: 13px;
+}
+.event-row {
+  display: flex; gap: 10px; padding: 4px 8px;
+  border-radius: 3px; cursor: pointer;
+  align-items: baseline;
+}
+.event-row:hover { background: var(--panel-2); }
+.event-row.playing { background: rgba(77, 171, 247, 0.18); }
+.event-row .t {
+  font-family: monospace; color: var(--accent); flex-shrink: 0;
+  min-width: 100px; font-size: 12px;
+}
+.event-row .a {
+  color: var(--text); flex-shrink: 0;
+  font-weight: 600; min-width: 180px;
+}
+.event-row .d { color: var(--muted); font-size: 12px; flex: 1; }
+
+.clips-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+.clip {
+  background: var(--panel-2);
+  border-radius: 4px;
+  padding: 6px;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.clip video { width: 100%; border-radius: 3px; background: #000; display: block; }
+.clip .label { font-size: 11px; color: var(--muted); }
+.clip .label b { color: var(--accent); }
+.clip .label .act { color: var(--text); font-weight: 600; }
+.empty { color: var(--muted); padding: 18px; text-align: center; }
+</style>
+</head>
+<body>
+
+<header>
+  <a href="https://jxb1st.github.io/datasets/" style="color: var(--muted); text-decoration: none; font-size: 13px;">← /datasets</a>
+  <h1>Event Clips Viewer</h1>
+  <div class="control">
+    <label>Dataset</label>
+    <span class="chip" data-fdataset="all">All</span>
+    <span class="chip" data-fdataset="egoschema">EgoSchema</span>
+    <span class="chip" data-fdataset="action100m">Action100M</span>
+  </div>
+  <div class="control" style="margin-left: auto;">
+    <span class="kb">J/K</span><span style="color:var(--muted);font-size:12px;">prev/next</span>
+    <span class="kb">Space</span><span style="color:var(--muted);font-size:12px;">play/pause</span>
+    <span id="count" style="color:var(--muted);font-size:12px;margin-left:10px;"></span>
+  </div>
+</header>
+
+<main>
+  <div class="col">
+    <div class="panel" id="list"><h2>Videos</h2></div>
+  </div>
+  <div class="col">
+    <div class="panel" id="detail">
+      <div class="empty">Select a video on the left.</div>
+    </div>
+  </div>
+</main>
+
+<script>
+let DATA = [];
+let filtered = [];
+let selectedIdx = 0;
+let filters = { dataset: "all" };
+
+async function load() {
+  const r = await fetch("data.json");
+  DATA = await r.json();
+  applyFilters();
+  bindHeader();
+  bindKeys();
+}
+
+function applyFilters() {
+  filtered = DATA.filter(v => filters.dataset === "all" || v.dataset === filters.dataset);
+  selectedIdx = 0;
+  renderList();
+  renderDetail();
+  document.getElementById("count").textContent = `${filtered.length} / ${DATA.length} videos · ${filtered.reduce((s,v) => s + v.num_events, 0)} events`;
+}
+
+function renderList() {
+  const list = document.getElementById("list");
+  list.innerHTML = "<h2>Videos</h2>";
+  filtered.forEach((v, i) => {
+    const row = document.createElement("div");
+    row.className = "item" + (i === selectedIdx ? " selected" : "");
+    row.onclick = () => { selectedIdx = i; renderList(); renderDetail(); scrollSelectedIntoView(); };
+    row.innerHTML = `
+      <span class="tag ${v.dataset}">${v.dataset === "egoschema" ? "ES" : "A1"}</span>
+      <span class="quid">${v.video_id}</span>
+      <span class="events">${v.num_events}</span>
+    `;
+    list.appendChild(row);
+  });
+}
+
+function scrollSelectedIntoView() {
+  const el = document.querySelector(".item.selected");
+  if (el) el.scrollIntoView({ block: "nearest" });
+}
+
+function renderDetail() {
+  const det = document.getElementById("detail");
+  if (!filtered.length) { det.innerHTML = `<div class="empty">No videos match filters.</div>`; return; }
+  const v = filtered[selectedIdx];
+  det.innerHTML = `
+    <video id="source-video" controls preload="metadata" src="${v.source_video}"></video>
+    <div class="banner">
+      <span class="tag ${v.dataset}">${v.dataset_name}</span>
+      <code>${v.video_id}</code>
+      <span>${v.num_events} events</span>
+      <span style="color:var(--muted);">${Math.round(v.duration_sec)}s · model=${v.model || "?"}</span>
+    </div>
+
+    <h2>Event timeline</h2>
+    <div class="timeline" id="timeline">
+      ${v.events.map((e, i) => `
+        <div class="event-row" data-event-idx="${i}" data-t="${e.start_sec}">
+          <span class="t">${shortT(e.start)}–${shortT(e.end)}</span>
+          <span class="a">${escapeHTML(e.action)}</span>
+          <span class="d">${escapeHTML(e.description)}</span>
+        </div>
+      `).join("")}
+    </div>
+
+    <h2 style="margin-top:14px;">Clips (${v.events.length})</h2>
+    <div class="clips-grid">
+      ${v.events.map((e, i) => `
+        <div class="clip">
+          ${e.clip
+            ? `<video src="${e.clip}" controls preload="metadata"></video>`
+            : `<div style="aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;background:#000;color:var(--muted);font-size:11px;">no clip</div>`}
+          <div class="label"><b>#${String(i).padStart(2,"0")}</b> <span class="act">${escapeHTML(e.action)}</span></div>
+          <div class="label">${shortT(e.start)}–${shortT(e.end)} &middot; ${(e.end_sec - e.start_sec).toFixed(1)}s</div>
+        </div>
+      `).join("")}
+    </div>
+  `;
+
+  // Wire up event-row clicks to seek the source video
+  const sv = document.getElementById("source-video");
+  det.querySelectorAll(".event-row").forEach(r => {
+    r.onclick = () => {
+      sv.currentTime = parseFloat(r.dataset.t);
+      sv.play();
+      highlightPlayingRow();
+    };
+  });
+  sv.addEventListener("timeupdate", highlightPlayingRow);
+}
+
+function highlightPlayingRow() {
+  const sv = document.getElementById("source-video");
+  if (!sv || !filtered.length) return;
+  const v = filtered[selectedIdx];
+  const t = sv.currentTime;
+  const evIdx = v.events.findIndex(e => t >= e.start_sec && t < e.end_sec);
+  document.querySelectorAll(".event-row").forEach(r => {
+    r.classList.toggle("playing", parseInt(r.dataset.eventIdx) === evIdx);
+  });
+}
+
+function shortT(s) {
+  // "00:00:09.000" -> "0:09"
+  if (!s) return "";
+  const parts = s.split(":");
+  const sec = parseFloat(parts[parts.length - 1]);
+  const min = parseInt(parts[parts.length - 2] || "0");
+  const hrs = parts.length === 3 ? parseInt(parts[0]) : 0;
+  const mTotal = hrs * 60 + min;
+  return `${mTotal}:${String(Math.floor(sec)).padStart(2, "0")}`;
+}
+
+function escapeHTML(s) {
+  if (s == null) return "";
+  return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
+}
+
+function bindHeader() {
+  document.querySelectorAll("[data-fdataset]").forEach(el => {
+    el.classList.toggle("active", el.dataset.fdataset === filters.dataset);
+    el.classList.add(el.dataset.fdataset);
+    el.onclick = () => {
+      filters.dataset = el.dataset.fdataset;
+      document.querySelectorAll("[data-fdataset]").forEach(e =>
+        e.classList.toggle("active", e.dataset.fdataset === filters.dataset));
+      applyFilters();
+    };
+  });
+}
+
+function bindKeys() {
+  document.addEventListener("keydown", e => {
+    if (e.target.tagName === "INPUT") return;
+    if (e.key === "j") { selectedIdx = Math.min(selectedIdx + 1, filtered.length - 1); renderList(); renderDetail(); scrollSelectedIntoView(); }
+    if (e.key === "k") { selectedIdx = Math.max(selectedIdx - 1, 0); renderList(); renderDetail(); scrollSelectedIntoView(); }
+    if (e.key === " ") {
+      const sv = document.getElementById("source-video");
+      if (sv) { e.preventDefault(); sv.paused ? sv.play() : sv.pause(); }
+    }
+  });
+}
+
+load();
+</script>
+</body>
+</html>
